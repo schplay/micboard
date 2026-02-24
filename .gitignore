@@ -1,0 +1,58 @@
+# ── Dependencies ─────────────────────────────────────────────────────────────
+node_modules/
+
+# ── Build output ──────────────────────────────────────────────────────────────
+out/
+dist/
+
+# ── Electron packaged app ─────────────────────────────────────────────────────
+release/
+dist-electron/
+*.dmg
+*.exe
+*.AppImage
+*.deb
+*.rpm
+*.snap
+
+# ── Environment / secrets ─────────────────────────────────────────────────────
+.env
+.env.*
+!.env.example
+
+# ── User data (contains PCO credentials and personal stage assignments) ───────
+# The app writes its data file to the OS userData path, NOT the project root.
+# This pattern catches any accidentally-committed data exports.
+micboard_data.json
+
+# ── macOS ─────────────────────────────────────────────────────────────────────
+.DS_Store
+__MACOSX/
+
+# ── Windows ───────────────────────────────────────────────────────────────────
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+
+# ── Editor / IDE ──────────────────────────────────────────────────────────────
+.vscode/
+.idea/
+*.sublime-project
+*.sublime-workspace
+
+# ── TypeScript ────────────────────────────────────────────────────────────────
+*.tsbuildinfo
+
+# ── Logs ─────────────────────────────────────────────────────────────────────
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# ── Test / debug scripts ──────────────────────────────────────────────────────
+test.js
+wstest.js
+*.test.js
+
+# ── Temporary / generated config copies ──────────────────────────────────────
+electron.vite.config.*.mjs
