@@ -1,0 +1,107 @@
+name: Build and Release
+
+on:
+  push:
+    branches:
+      - main
+
+# Allow creating GitHub Releases and uploading assets
+permissions:
+  contents: write
+
+jobs:
+  # ── Build each platform in parallel ─────────────────────────────────────────
+  build:
+    name: Build (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            platform: win
+            artifact_name: windows
+            artifact_glob: dist/*.exe
+
+          - os: macos-latest
+            platform: mac
+            artifact_name: macos
+            artifact_glob: dist/*.dmg
+
+          - os: ubuntu-latest
+            platform: linux
+            artifact_name: linux
+            artifact_glob: dist/*.AppImage
+
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build and package
+        run: npm run dist:${{ matrix.platform }}
+        env:
+          # Prevent electron-builder from trying to auto-detect a macOS signing
+          # identity — remove this once you have an Apple Developer certificate
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+          # Needed by electron-builder if it tries to publish directly to GitHub
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact_name }}
+          path: ${{ matrix.artifact_glob }}
+          if-no-files-found: error
+
+  # ── Create a GitHub Release once all three builds succeed ────────────────────
+  release:
+    name: Create Release
+    needs: build
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Read version from package.json
+        id: pkg
+        run: echo "version=$(node -p "require('./package.json').version")" >> $GITHUB_OUTPUT
+
+      - name: Download all build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.pkg.outputs.version }}-build.${{ github.run_number }}
+          name: Micboard v${{ steps.pkg.outputs.version }} (Build ${{ github.run_number }})
+          body: |
+            Automated build from [`${{ github.sha }}`](${{ github.server_url }}/${{ github.repository }}/commit/${{ github.sha }})
+
+            ## Downloads
+
+            | Platform | File | Notes |
+            |---|---|---|
+            | **Windows** | `Micboard-Setup-*.exe` | NSIS installer, x64 |
+            | **macOS** | `Micboard-*.dmg` | Disk image, arm64 + x64 |
+            | **Linux** | `Micboard-*.AppImage` | AppImage, x64 — no install needed, just run it |
+
+            > **Security warning**: These builds are not code-signed. Windows will show a SmartScreen prompt and macOS will require right-click → Open the first time.
+          draft: false
+          prerelease: false
+          files: artifacts/*
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
